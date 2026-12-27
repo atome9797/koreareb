@@ -1267,7 +1267,12 @@ public sealed class MarketAnalysisScreen : ExtScreen
         }
         else
         {
-            Alert(title + " 실패\n" + error);
+            // 이슈 #8: 원인을 알려 주고 같은 명령을 다시 실행할 수 있게 한다.
+            string message = title + " 실패\n" + error;
+            List<Command> retryCommands = commands;
+            string retryTitle = title;
+            Action retrySuccess = onSuccess;
+            AlertWithRetry(message, () => Run(retryTitle, retryCommands, retrySuccess));
         }
     }
 

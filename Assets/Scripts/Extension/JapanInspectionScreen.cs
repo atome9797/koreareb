@@ -844,7 +844,8 @@ public sealed class JapanInspectionScreen : ExtScreen
         }
         if (result == null || !result.Ok)
         {
-            Alert("위험 점수를 계산하지 못했습니다.\n" + (result == null ? "" : Friendly(result)));
+            // 이슈 #8: 원인을 알려 주고 계산을 다시 시도할 수 있게 한다.
+            AlertWithRetry("위험 점수를 계산하지 못했습니다.\n" + (result == null ? "" : Friendly(result)), Rescore);
             return;
         }
         Toast(result.LastOutput);

@@ -137,6 +137,27 @@ public abstract class ExtScreen : MonoBehaviour
         popup.ShowPopup_OneButton(message, "확인", () => popup.CloseDestroy());
     }
 
+    /// <summary>
+    /// 실패 안내 + 다시 시도 (이슈 #8). 원인을 알려 주고, 같은 작업을 다시 실행할 수 있는
+    /// 버튼을 함께 제시한다. onRetry 가 없으면 확인 버튼만 있는 안내로 내려간다.
+    /// </summary>
+    protected void AlertWithRetry(string message, Action onRetry)
+    {
+        if (onRetry == null)
+        {
+            Alert(message);
+            return;
+        }
+        CommonPopup popup = Instantiate(main.commonPopup, main.contents);
+        popup.ShowPopup_TwoButton(message, "확인", "다시 시도",
+            () => popup.CloseDestroy(),
+            () =>
+            {
+                popup.CloseDestroy();
+                onRetry();
+            });
+    }
+
     protected void Toast(string message)
     {
         CommonToastPopup popup = Instantiate(main.commonToastPopup, main.contents);

@@ -163,6 +163,43 @@ class RulesTest(unittest.TestCase):
     def test_address_key(self):
         self.assertEqual(jp_rules.address_key('東京都練馬区見本2丁目3番4号'), jp_rules.address_key('東京都 練馬区 見本２－３－４'))
 
+    def test_score_is_reproducible(self):
+        """이슈 #6: 같은 입력이면 같은 출력이어야 한다.
+
+        예전에는 행마다 util.now_text() 를 불러 계산이 길어질수록 서로 다른
+        scored_at 이 붙었고, 행 순서도 SQL 정렬이 없어 흔들렸다.
+        """
+        path = os.path.join(self.temp.dir, 'jp_public_housing.csv')
+        write(path, PUBLIC_APPLICANTS)
+        csv_import.import_applicants(self.conn, path, 'jp_public_housing')
+
+        def snapshot():
+            jp_fraud.score(self.conn, self.rules, scored_at='2026-01-01 00:00:00')
+            return [tuple(r) for r in self.conn.execute(
+                'SELECT applicant_key, risk_score, risk_level, reason_codes, scored_at '
+                'FROM tb_jp_risk ORDER BY applicant_key')]
+
+        first = snapshot()
+        self.assertTrue(first)
+        # 같은 입력·같은 시각 → 완전히 같은 행
+        self.assertEqual(first, snapshot())
+        # scored_at 은 넘긴 값이 전 행에 그대로 박힌다
+        self.assertEqual({r[4] for r in first}, {'2026-01-01 00:00:00'})
+
+    def test_score_returns_rows_in_applicant_key_order(self):
+        """score() 가 돌려주는 행이 applicant_key 순이다.
+
+        SQL 에 ORDER BY 가 있어 DB 는 이미 그 순서로 주지만, score() 자체가
+        정렬에 의존하지 않고 안정적으로 나오는지 못박아 둔다 (호출 순서가 바뀌거나
+        SCHEMES 가 뒤집혀도 일관되게 유지되게).
+        """
+        path = os.path.join(self.temp.dir, 'jp_public_housing.csv')
+        write(path, PUBLIC_APPLICANTS)
+        csv_import.import_applicants(self.conn, path, 'jp_public_housing')
+        rows = jp_fraud.score(self.conn, self.rules, scored_at='2026-01-01 00:00:00')
+        keys = [r['applicant_key'] for r in rows]
+        self.assertEqual(keys, sorted(keys))
+
 
 if __name__ == '__main__':
     unittest.main()
